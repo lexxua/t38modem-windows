@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to attach the zip to a release on tags
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: .NET Framework 4.7.2 Developer Pack
+        shell: pwsh
+        run: |
+          $refasm = "${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2\mscorlib.dll"
+          if (Test-Path $refasm) { "already installed"; exit 0 }
+          $f = "$env:RUNNER_TEMP\ndp472-devpack.exe"
+          Invoke-WebRequest -UseBasicParsing "https://go.microsoft.com/fwlink/?linkid=874338" -OutFile $f
+          $sig = Get-AuthenticodeSignature $f
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw "bad signature" }
+          $p = Start-Process $f -ArgumentList '/q','/norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "install failed: $($p.ExitCode)" }
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            external/vcpkg
+            !external/vcpkg/buildtrees
+            !external/vcpkg/downloads
+          key: vcpkg-x64-windows-openssl-expat-v1
+
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: logs/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t38modem-win-x64
+          path: dist/t38modem-win-x64.zip
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/t38modem-win-x64.zip --title "${{ github.ref_name }}" --generate-notes

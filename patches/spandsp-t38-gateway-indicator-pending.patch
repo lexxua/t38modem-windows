@@ -1,0 +1,20 @@
+diff --git a/src/t38_gateway.c b/src/t38_gateway.c
+index 2ec3cac..2348374 100644
+--- a/src/t38_gateway.c
++++ b/src/t38_gateway.c
+@@ -252,6 +252,15 @@ static void hdlc_underflow_handler(void *user_data)
+         }
+         /*endif*/
+     }
++    else if ((t->buf[t->out].contents & FLAG_INDICATOR))
++    {
++        /* The next thing in the queue is an indicator, and the current buffer has nothing to
++           send. This modem run carries no more HDLC data (for example an empty V.17 training
++           burst ahead of a V.21 control frame in ECM mode), so stop it. Otherwise idle flags
++           are sent for ever and the queued change never gets applied. */
++        span_log(&s->logging, SPAN_LOG_FLOW, "HDLC shutdown (indicator pending)\n");
++        hdlc_tx_frame(&s->audio.modems.hdlc_tx, NULL, 0);
++    }
+     /*endif*/
+ }
+ /*- End of function --------------------------------------------------------*/

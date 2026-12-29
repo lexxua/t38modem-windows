@@ -1,0 +1,67 @@
+diff --git a/opal/manager.cxx b/opal/manager.cxx
+index dc8a453..a074abd 100644
+--- a/opal/manager.cxx
++++ b/opal/manager.cxx
+@@ -107,22 +107,16 @@ PCREATE_PROCESS(MyApp);
+ /////////////////////////////////////////////////////////////////////////////
+ static PString GetListOfLibs()
+ {
++  // OPAL_VERSION/PTLIB_VERSION are quoted strings on Unix but bare tokens
++  // (3.20.1) in the configure.exe generated headers on Windows, so build the
++  // compile time version from the numeric components instead.
+   return
+-    PString("OPAL-")
+-    + PString(OPAL_VERSION)
++    PString(PString::Printf, "OPAL-%u.%u.%u", OPAL_MAJOR, OPAL_MINOR, OPAL_PATCH)
+     + PString("/")
+     + OpalGetVersion()
+-#ifdef PTLIB_VERSION
+-    + PString(", PTLIB-")
+-    + PString(PTLIB_VERSION)
+-  #if PTLIB_MAJOR > 2 || (PTLIB_MAJOR == 2 && PTLIB_MINOR >= 6)
++    + PString(PString::Printf, ", PTLIB-%u.%u.%u", PTLIB_MAJOR, PTLIB_MINOR, PTLIB_PATCH)
+     + PString("/")
+     + PProcess::GetLibVersion()
+-  #endif
+-#endif
+-#ifdef PWLIB_VERSION
+-    + PString(", PWLIB-") + PString(PWLIB_VERSION)
+-#endif
+   ;
+ }
+ /////////////////////////////////////////////////////////////////////////////
+diff --git a/opal/modemep.cxx b/opal/modemep.cxx
+index feb5d4d..5c5d7fc 100644
+--- a/opal/modemep.cxx
++++ b/opal/modemep.cxx
+@@ -266,7 +266,7 @@ bool ModemEndPoint::Initialise(PArgList & args, bool verbose, const PString & de
+   return TRUE;
+ }
+ 
+-void ModemEndPoint::OnMyCallback(PObject &from, INT myPTRACE_PARAM(extra))
++void ModemEndPoint::OnMyCallback(PObject &from, P_INT_PTR myPTRACE_PARAM(extra))
+ {
+   if (PIsDescendant(&from, PStringToString) ) {
+     PStringToString &request = (PStringToString &)from;
+diff --git a/pmodeme.cxx b/pmodeme.cxx
+index 4407411..557a37e 100644
+--- a/pmodeme.cxx
++++ b/pmodeme.cxx
+@@ -1686,7 +1686,7 @@ void ModemEngineBody::_DetachEngine(ModemClassEngine mce)
+   myPTRACE(1, "T38Modem\tModemEngineBody::_DetachEngine Detached " << mce);
+ }
+ 
+-void ModemEngineBody::OnEngineCallback(PObject & PTRACE_PARAM(from), INT extra)
++void ModemEngineBody::OnEngineCallback(PObject & PTRACE_PARAM(from), P_INT_PTR extra)
+ {
+   myPTRACE(extra < 0 ? 2 : 4, "T38Modem\tModemEngineBody::OnEngineCallback "
+       << from.GetClass() << " " << EngineBase::ModemCallbackParam(extra)
+@@ -1743,7 +1743,7 @@ void ModemEngineBody::OnEngineCallback(PObject & PTRACE_PARAM(from), INT extra)
+   parent.SignalDataReady();
+ }
+ 
+-void ModemEngineBody::OnTimerCallback(PObject & PTRACE_PARAM(from), INT PTRACE_PARAM(extra))
++void ModemEngineBody::OnTimerCallback(PObject & PTRACE_PARAM(from), P_INT_PTR PTRACE_PARAM(extra))
+ {
+   myPTRACE(2, "T38Modem\tModemEngineBody::OnTimerCallback " << state << " " << from.GetClass() << " " << extra);
+ 

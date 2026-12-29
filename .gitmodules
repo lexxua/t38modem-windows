@@ -1,0 +1,13 @@
+[submodule "ptlib"]
+	path = ptlib
+	url = https://github.com/OpalVoip/ptlib.git
+[submodule "opal"]
+	path = opal
+	url = https://github.com/OpalVoip/opal.git
+[submodule "t38modem"]
+	path = t38modem
+	url = https://github.com/hehol/t38modem.git
+	branch = opal3_20-compatibility
+[submodule "spandsp"]
+	path = spandsp
+	url = https://github.com/freeswitch/spandsp.git
