@@ -18,6 +18,9 @@ vcruntime140*.dll,
 msvcp140.dll                 app-local MSVC runtime, so no VC++ Redistributable is needed
 plugins\SpanDSPFax_ptplugin.dll  T.38 <-> PCM gateway; this is what makes G.711 fax work
 plugins\G722_ptplugin.dll    G.722 codec plugin (see note below)
+plugins\spandsp.dll, plugins\vcruntime140*.dll, plugins\msvcp140.dll
+                             copies the plugins load from plugins\ (PTLib loads plugins with
+                             LOAD_WITH_ALTERED_SEARCH_PATH); without them G.711 fax fails with 488
 licenses\                    license texts, THIRD-PARTY.md and the applied patches
 
 Source code: https://github.com/lexxua/t38modem-windows (the release tag,

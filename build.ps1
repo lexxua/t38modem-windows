@@ -225,14 +225,17 @@ if (Want "pack") {
     if (-not $src) { throw "$dll not found" }
     Copy-Item $src $D
   }
-  # spandsp.dll is a load time dependency of the plugin, the loader finds it next to the exe.
-  Copy-Item "$plug\spandsp.dll" $D
+  # spandsp.dll is a load time dependency of the plugin. PTLib loads plugins with
+  # LOAD_WITH_ALTERED_SEARCH_PATH, so the loader looks in plugins\, not next to the exe.
+  # Without it there the plugin fails with 0x7e and G.711 fax calls end with 488.
+  Copy-Item "$plug\spandsp.dll" "$D\plugins"
   Copy-Item "$plug\SpanDSPFax_ptplugin.dll", "$plug\G722_ptplugin.dll" "$D\plugins"
 
   # MSVC runtime (redistributable)
   $crt = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022", "$env:ProgramFiles\Microsoft Visual Studio\2022" -Recurse -Directory -Filter "Microsoft.VC143.CRT" -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -match "\\x64\\Microsoft.VC143.CRT$" -and $_.FullName -notmatch "onecore" } | Select-Object -First 1
-  if ($crt) { Copy-Item "$($crt.FullName)\vcruntime140.dll", "$($crt.FullName)\vcruntime140_1.dll", "$($crt.FullName)\msvcp140.dll" $D }
+  # The plugins need the runtime too and, like spandsp.dll, it must be in plugins\.
+  if ($crt) { foreach ($dir in $D, "$D\plugins") { Copy-Item "$($crt.FullName)\vcruntime140.dll", "$($crt.FullName)\vcruntime140_1.dll", "$($crt.FullName)\msvcp140.dll" $dir } }
   else { Write-Warning "Microsoft.VC143.CRT not found, the target needs the VC++ 2015-2022 x64 redistributable" }
 
   Copy-Item (Join-Path $Root "README-run.txt") "$D\README.txt"
