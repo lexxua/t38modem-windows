@@ -7,9 +7,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: write   # needed to attach the zip to a release on tags
-
 jobs:
   windows:
     runs-on: windows-2022
@@ -48,7 +45,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: logs
+          name: logs-windows
           path: logs/
 
       - uses: actions/upload-artifact@v4
@@ -56,9 +53,85 @@ jobs:
           name: t38modem-win-x64
           path: dist/t38modem-win-x64.zip
 
+  debian:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 120
+    steps:
+      - name: Build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git build-essential autoconf automake libtool pkg-config dpkg-dev file \
+            libssl-dev libexpat1-dev libtiff-dev libjpeg-dev libspeexdsp-dev libspeex-dev \
+            libsrtp2-dev libopus-dev libldap-dev libncurses-dev flex bison
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build packages
+        run: |
+          git config --global --add safe.directory '*'
+          ./build-deb.sh
+
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-debian
+          path: logs/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t38modem-debian-trixie-amd64
+          path: dist/deb/*.deb
+
+  debian-test:
+    needs: debian
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: t38modem-debian-trixie-amd64
+          path: deb
+
+      - name: Install into a clean trixie
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ./deb/*.deb
+          dpkg -L t38modem-next | grep bin/t38modem
+          # nothing may be installed outside /opt/t38modem (except docs)
+          for p in spandsp-next ptlib-next opal-next t38modem-next; do dpkg -L $p; done \
+            | grep -v -E '^/\.$|^/opt$|^/opt/t38modem|^/usr$|^/usr/share$|^/usr/share/doc' > outside.txt || true
+          cat outside.txt; test ! -s outside.txt
+
+      - name: Smoke test
+        run: |
+          /opt/t38modem/bin/t38modem --version
+          timeout 8 /opt/t38modem/bin/t38modem --ptty +/dev/ttyx0 \
+            --sip-listen 'udp$127.0.0.1:7062' --route 't38:.*=sip:<dn>@127.0.0.1' > out.txt 2>&1 || true
+          cat out.txt
+          grep -q 'Created modem +/dev/ttyx0' out.txt
+          grep -E 'Media Formats:.*T\.38.*TIFF-File' out.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, debian, debian-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/t38modem-win-x64.zip --title "${{ github.ref_name }}" --generate-notes
+        run: |
+          ls -la artifacts
+          gh release create "${{ github.ref_name }}" artifacts/* \
+            --repo "${{ github.repository }}" --title "${{ github.ref_name }}" --generate-notes

@@ -240,6 +240,20 @@ if (Want "pack") {
   Copy-Item (Join-Path $Root "LICENSE") "$D\licenses\build-scripts-LICENSE.txt"
   Copy-Item (Join-Path $Root "THIRD-PARTY.md") "$D\licenses\THIRD-PARTY.md"
   Copy-Item (Join-Path $Root "patches\*.patch") "$D\licenses\"
+  # Full license texts of everything inside the zip.
+  $fax = Join-Path $Opal "plugins\fax\fax_spandsp"
+  $lic = [ordered]@{
+    "MPL-1.0_ptlib_opal_t38modem.htm" = "$PTLib\mpl-1.0.htm"
+    "spandsp_LGPL-2.1_COPYING.txt"     = (Join-Path $Root "spandsp\COPYING")
+    "openssl_LICENSE.txt"              = "$VcpkgRoot\installed\x64-windows\share\openssl\copyright"
+    "expat_COPYING.txt"                = "$VcpkgRoot\installed\x64-windows\share\expat\copyright"
+    "libtiff_COPYRIGHT.txt"            = "$fax\tiff\COPYRIGHT"
+    "libjpeg_README.txt"               = "$fax\jpeg\README"
+  }
+  foreach ($k in $lic.Keys) {
+    if (-not (Test-Path $lic[$k])) { throw "license file missing: $($lic[$k])" }
+    Copy-Item $lic[$k] "$D\licenses\$k"
+  }
 
   $env:PTLIBPLUGINDIR = "$D\plugins"
   $ver = Exec { & "$D\t38modem.exe" --version 2>&1 | Select-Object -First 3 }

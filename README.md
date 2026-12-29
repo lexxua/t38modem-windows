@@ -56,6 +56,26 @@ cd t38modem-windows
 
 Tested on Debian 13 (gcc 14).
 
+### Debian packages
+
+`build-deb.sh` builds four packages that install everything under `/opt/t38modem`.
+Nothing goes to `/usr` or `/etc/ld.so.conf.d`, because the libraries are found
+through RUNPATH. Distribution packages such as `libspandsp2t64` are not affected.
+
+| Package | Content |
+|---|---|
+| `spandsp-next` | `/opt/t38modem/spandsp`: spandsp with the t38_gateway patch |
+| `ptlib-next` | `/opt/t38modem/ptlib`: PTLib 2.20.1 |
+| `opal-next` | `/opt/t38modem/opal`: OPAL 3.20.1 with the SpanDSP fax and G.722 plugins |
+| `t38modem-next` | `/opt/t38modem/bin/t38modem` |
+
+Prebuilt packages for Debian trixie (amd64) are attached to each release:
+
+```sh
+apt install ./spandsp-next_*.deb ./ptlib-next_*.deb ./opal-next_*.deb ./t38modem-next_*.deb
+/opt/t38modem/bin/t38modem --ptty +/dev/ttyx0 ...   # plugins are found automatically
+```
+
 ## Run
 
 ```bat
