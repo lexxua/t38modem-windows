@@ -109,7 +109,10 @@ jobs:
           for p in spandsp-next ptlib-next opal-next t38modem-next; do dpkg -L $p; done \
             | grep -v -E '^/\.$|^/opt$|^/opt/t38modem|^/usr$|^/usr/share$|^/usr/share/doc' > outside.txt || true
           cat outside.txt; test ! -s outside.txt
-          /opt/t38modem/bin/t38modem --version
+          # t38modem --version exits with 1, check the output instead
+          /opt/t38modem/bin/t38modem --version > version.txt 2>&1 || true
+          cat version.txt
+          grep -q 'PTLib v2.20.1' version.txt && grep -q 'OPAL  v3.20.1' version.txt
 
       - name: "Fax test: efax -> t38modem -> T.38 -> t38modem -> efax"
         run: mkdir -p work/t38 && WORK=$PWD/work/t38 sh tests/efax-loopback.sh t38
