@@ -92,6 +92,9 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
+      # checkout first: it cleans the workspace
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: t38modem-debian-trixie-amd64
@@ -100,21 +103,26 @@ jobs:
       - name: Install into a clean trixie
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y ./deb/*.deb
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ./deb/*.deb efax
           dpkg -L t38modem-next | grep bin/t38modem
           # nothing may be installed outside /opt/t38modem (except docs)
           for p in spandsp-next ptlib-next opal-next t38modem-next; do dpkg -L $p; done \
             | grep -v -E '^/\.$|^/opt$|^/opt/t38modem|^/usr$|^/usr/share$|^/usr/share/doc' > outside.txt || true
           cat outside.txt; test ! -s outside.txt
-
-      - name: Smoke test
-        run: |
           /opt/t38modem/bin/t38modem --version
-          timeout 8 /opt/t38modem/bin/t38modem --ptty +/dev/ttyx0 \
-            --sip-listen 'udp$127.0.0.1:7062' --route 't38:.*=sip:<dn>@127.0.0.1' > out.txt 2>&1 || true
-          cat out.txt
-          grep -q 'Created modem +/dev/ttyx0' out.txt
-          grep -E 'Media Formats:.*T\.38.*TIFF-File' out.txt
+
+      - name: "Fax test: efax -> t38modem -> T.38 -> t38modem -> efax"
+        run: mkdir -p work/t38 && WORK=$PWD/work/t38 sh tests/efax-loopback.sh t38
+
+      - name: "Fax test: efax -> t38modem -> G.711 (SpanDSP) -> t38modem -> efax"
+        run: mkdir -p work/g711 && WORK=$PWD/work/g711 sh tests/efax-loopback.sh g711
+
+      - name: Test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fax-test-logs
+          path: work/
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -126,6 +134,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: t38modem-*
           merge-multiple: true
 
       - name: Release
