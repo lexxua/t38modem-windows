@@ -1,0 +1,23 @@
+# One t38modem per line, like openvpn@.service:
+#   /etc/t38modem/<name>.conf  ->  systemctl enable --now t38modem@<name>
+[Unit]
+Description=t38modem fax modem %i
+Documentation=https://github.com/lexxua/t38modem-windows
+After=network-online.target
+Wants=network-online.target
+# faxgetty needs the /dev/ttyT38-* links that t38modem creates
+Before=hylafax.service
+
+[Service]
+EnvironmentFile=/etc/t38modem/%i.conf
+# $T38MODEM_OPTS without braces: systemd splits it into separate arguments
+ExecStart=/opt/t38modem/bin/t38modem $T38MODEM_OPTS
+Restart=on-failure
+RestartSec=5
+# root is needed to create the links in /dev
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

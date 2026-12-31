@@ -118,6 +118,14 @@ run t38modem_make make -j"$J" \
 install -D -m 0755 t38modem "$T_ST$BASE/bin/t38modem"
 install -D -m 0644 ReadMe.txt "$T_ST/usr/share/doc/t38modem-next/ReadMe.txt"
 install -D -m 0644 "$ROOT/README.md" "$T_ST/usr/share/doc/t38modem-next/README.md"
+# systemd template unit, one instance per /etc/t38modem/<name>.conf
+SD=$ROOT/packaging/systemd
+install -D -m 0644 "$SD/t38modem@.service" "$T_ST/usr/lib/systemd/system/t38modem@.service"
+install -D -m 0640 "$SD/example.conf" "$T_ST/etc/t38modem/example.conf"
+chmod 0750 "$T_ST/etc/t38modem"
+mkdir -p "$T_ST/DEBIAN"
+for s in postinst prerm postrm; do install -m 0755 "$SD/$s" "$T_ST/DEBIAN/$s"; done
+echo /etc/t38modem/example.conf > "$T_ST/DEBIAN/conffiles"
 
 # ---------------------------------------------------------------- packages
 step "packages"

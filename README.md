@@ -59,8 +59,9 @@ Tested on Debian 13 (gcc 14).
 ### Debian packages
 
 `build-deb.sh` builds four packages that install everything under `/opt/t38modem`.
-Nothing goes to `/usr` or `/etc/ld.so.conf.d`, because the libraries are found
+No libraries go to `/usr/lib` or `/etc/ld.so.conf.d`, because they are found
 through RUNPATH. Distribution packages such as `libspandsp2t64` are not affected.
+`t38modem-next` also adds a systemd unit and `/etc/t38modem/` (see below).
 
 | Package | Content |
 |---|---|
@@ -75,6 +76,35 @@ Prebuilt packages for Debian trixie (amd64) are attached to each release:
 apt install ./spandsp-next_*.deb ./ptlib-next_*.deb ./opal-next_*.deb ./t38modem-next_*.deb
 /opt/t38modem/bin/t38modem --ptty +/dev/ttyx0 ...   # plugins are found automatically
 ```
+
+#### systemd
+
+`t38modem-next` ships a template unit, `t38modem@.service`, that works like
+`openvpn@.service`: each instance reads its options from `/etc/t38modem/<name>.conf`.
+
+```sh
+cp /etc/t38modem/example.conf /etc/t38modem/office.conf
+editor /etc/t38modem/office.conf
+systemctl enable --now t38modem@office
+journalctl -u t38modem@office -f
+```
+
+The config file sets one variable:
+
+```sh
+T38MODEM_OPTS='--no-audio --ptty +/dev/ttyT38-0 --sip-listen udp$0.0.0.0:5060 --sip-proxy <user>:<password>@<registrar> --sip-register <user>@<registrar>,<password> --route t38:.*=sip:<dn>@<registrar> --route sip:.*=t38:<dn>'
+```
+
+- Keep the single quotes, so systemd does not expand the `$` in `udp$...`. Keep the
+  options on one line; they are split on spaces.
+- For several lines, add one file per line. Each needs its own `--ptty` device and
+  its own `--sip-listen` port.
+- The service runs as root, because t38modem creates the `/dev/ttyT38-*` links. The
+  unit starts before `hylafax.service`, so faxgetty finds the device at boot.
+- `/etc/t38modem` is `0750` and the files are `0640`, because they hold the SIP
+  password. At trace level 3 (`-ttt`) and above the journal shows the password too.
+- `example.conf` is a conffile: upgrades keep your changes. An upgrade restarts the
+  running instances; removing the package stops them.
 
 ## Run
 

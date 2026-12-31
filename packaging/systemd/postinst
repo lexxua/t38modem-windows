@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  chmod 0750 /etc/t38modem
+  find /etc/t38modem -maxdepth 1 -name '*.conf' -exec chmod 0640 {} +
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    # restart the instances that were running before the upgrade
+    systemctl try-restart 't38modem@*.service' || true
+  fi
+fi
+exit 0
