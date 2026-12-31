@@ -13,7 +13,7 @@
 #
 # Env: T38MODEM (default /opt/t38modem/bin/t38modem), WORK (default mktemp -d)
 # Needs: efax (with efix), root (t38modem creates the /dev/ttyx* links)
-set -euf   # -f: the options below hold ".*" patterns, no globbing
+set -eu
 
 MODE=${1:-t38}
 T38MODEM=${T38MODEM:-/opt/t38modem/bin/t38modem}
@@ -46,6 +46,7 @@ efix -i text -o tiffg3 page.txt > page.tif
 
 B_OPTS="$OPTS --ptty +$TTYB --sip-listen udp\$127.0.0.1:7064 --route sip:.*=$PFX:<dn>"
 A_OPTS="$OPTS --ptty +$TTYA --sip-listen udp\$127.0.0.1:7062 --route $PFX:.*=sip:<dn>@127.0.0.1:7064"
+set -f   # the options hold ".*" patterns: no globbing while they are expanded
 if [ $MODE = systemd ]; then
   # the same quoting as in /etc/t38modem/example.conf; trace goes to the journal
   printf "T38MODEM_OPTS='-ttt %s'\n" "$B_OPTS" > /etc/t38modem/lptestb.conf
@@ -60,6 +61,7 @@ else
   $T38MODEM -ttt -o a.trace $A_OPTS > a.out 2>&1 &
   PIDS="$PIDS $!"
 fi
+set +f
 
 for i in $(seq 1 50); do [ -e $TTYA ] && [ -e $TTYB ] && break; sleep 0.2; done
 journal() { journalctl -q -o cat --since "$SINCE" -u t38modem@lptesta > a.trace; cp a.trace a.out
